@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>iClass 詞彙MP3 生成器 (v16.0 穩定抗壓版)</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+    <style>
+        :root { --primary: #0078d4; --hover: #106ebe; --bg: #f3f2f1; --card: #fff; --text: #323130; --border: #e1dfdd; --error: #d13438; --success: #107c10; --stop: #e81123; --warn: #ff8c00; }
+        body { font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif; background: var(--bg); color: var(--text); padding: 20px; display: flex; justify-content: center; min-height: 100vh; }
+        .container { background: var(--card); width: 100%; max-width: 1000px; padding: 40px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        h1 { margin: 0 0 10px 0; color: var(--primary); text-align: center; }
+        .section { margin-bottom: 25px; padding: 20px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+        .section-title { font-weight: 600; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 10px;}
+        
+        label { display: block; font-size: 14px; margin-bottom: 5px; font-weight: 600; }
+        input[type="text"], input[type="password"], select, textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 4px; box-sizing: border-box; font-size: 14px; font-family: inherit; }
+        textarea { resize: vertical; min-height: 150px; line-height: 1.5; }
+        .row { display: flex; gap: 15px; margin-bottom: 15px; }
+        .col { flex: 1; }
+        
+        .btn { background: var(--primary); color: #fff; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; font-size: 15px; font-weight: bold; transition: 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+        .btn:hover { background: var(--hover); }
+        .btn:disabled { background: #ccc; cursor: not-allowed; }
+        .btn-stop { background: var(--stop); }
+        .btn-stop:hover { background: #b90d1c; }
+        .btn-action { padding: 5px 10px; font-size: 12px; margin-left: 5px; background: #605e5c; }
+        .btn-action:hover { background: #323130; }
+        .btn-del { background: #fff; color: var(--error); border: 1px solid var(--error); padding: 4px 8px; }
+        .btn-del:hover { background: #fff0f0; }
+        
+        .summary-box { background: #e6f2ff; border: 1px solid #b3d9ff; padding: 10px 15px; border-radius: 4px; margin-bottom: 15px; font-size: 13px; color: #005a9e; }
+        .summary-item { display: inline-block; margin-right: 15px; font-weight: 600; }
+
+        .table-container { max-height: 500px; overflow-y: auto; border: 1px solid #ddd; margin: 15px 0; border-radius: 4px; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th { background: #f8f9fa; position: sticky; top: 0; text-align: left; padding: 10px; border-bottom: 2px solid #ddd; z-index: 10; font-weight: 600; color: #555; }
+        td { padding: 5px; border-bottom: 1px solid #eee; vertical-align: middle; }
+        tr:nth-child(even) { background: #faf9f8; }
+        
+        .input-cell { border: 1px solid transparent; background: transparent; padding: 5px; width: 100%; }
+        .input-cell:focus { border-color: var(--primary); background: #fff; outline: none; }
+        
+        #logArea { margin-top: 20px; background: #252423; color: #f3f2f1; padding: 15px; border-radius: 6px; height: 150px; overflow-y: auto; font-family: 'Consolas', monospace; font-size: 13px; line-height: 1.6; }
+        .log-item { border-bottom: 1px solid #333; padding: 2px 0; }
+        .log-error { color: #ff5e5e; } .log-success { color: #8cbd18; } .log-warn { color: var(--warn); }
+        
+        .progress-bar { height: 10px; background: #e1dfdd; border-radius: 5px; overflow: hidden; margin-top: 15px; display: none; }
+        .progress-fill { height: 100%; background: var(--success); width: 0%; transition: width 0.3s; }
+        .badge { background: #0078d4; color: white; padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>iClass 詞彙MP3 生成器</h1>
+        <div style="text-align: center; color: #666; margin-bottom: 20px;">v16.0 穩定抗壓版 (Auto-Retry)</div>
+    </header>
+
+    <div class="section">
+        <div class="section-title">步驟 1: Azure 設定</div>
+        <div class="row">
+            <div class="col">
+                <label>API Key</label>
+                <input type="password" id="azureKey" placeholder="請貼上 Key 1" onchange="saveSettings()">
+            </div>
+            <div class="col">
+                <label>Region</label>
+                <select id="azureRegion" onchange="toggleManualRegion()">
+                    <option value="eastus" selected>East US</option>
+                    <option value="eastasia">East Asia</option>
+                    <option value="southeastasia">Southeast Asia</option>
+                    <option value="other">其他</option>
+                </select>
+                <input type="text" id="azureRegionManual" placeholder="輸入區域代碼" style="display:none; margin-top:5px;" onchange="saveSettings()">
+            </div>
+        </div>
+        <div class="row">
+            <div class="col">
+                <label>廣東話</label>
+                <select id="voiceCantonese" onchange="saveSettings()"><option value="zh-HK-HiuMaanNeural">HiuMaan (女)</option></select>
+            </div>
+            <div class="col">
+                <label>英語</label>
+                <select id="voiceEnglish" onchange="saveSettings()"><option value="en-US-JennyNeural">Jenny (女)</option></select>
+            </div>
+        </div>
+    </div>
+
+    <div class="section">
+        <div class="section-title">
+            <span>步驟 2: 輸入內容</span>
+            <div style="font-size:13px; font-weight:normal;">
+                <input type="file" id="fileInput" accept=".docx,.pdf" style="display:none;" onchange="handleFileUpload()">
+                <button class="btn btn-action" onclick="document.getElementById('fileInput').click()">📂 從文件導入 (PDF/Word)</button>
+            </div>
+        </div>
+        <textarea id="rawTextInput" placeholder="範例格式：&#10;第一課 地球&#10;大氣層 atmosphere&#10;水 water"></textarea>
+        <div style="margin-top: 15px; text-align: center;">
+            <button class="btn" id="analyzeBtn" onclick="parseAndPreview()" style="width:100%;">⬇️ 分析並建立列表 ⬇️</button>
+        </div>
+    </div>
+
+    <div class="section" id="previewSection" style="display:none;">
+        <div class="section-title">
+            <span>步驟 3: 確認 <span id="countBadge" class="badge">0</span></span>
+            <div><button class="btn btn-action" onclick="addRow()">+ 新增一行</button></div>
+        </div>
+        <div id="summaryBox" class="summary-box"></div>
+        <div class="table-container">
+            <table id="vocabTable">
+                <thead>
+                    <tr>
+                        <th style="width: 25%">章節 (資料夾)</th>
+                        <th style="width: 30%">中文</th>
+                        <th style="width: 30%">英文</th>
+                        <th style="width: 10%">操作</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <div class="row">
+            <button class="btn" id="startBtn" onclick="startGeneration()" style="background: var(--success); flex: 2;">▶️ 確認無誤，開始生成</button>
+            <button class="btn btn-stop" id="stopBtn" onclick="stopGeneration()" style="display:none; flex: 1;">⛔ 停止</button>
+        </div>
+        <div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+
+    <div id="logArea">等待操作...</div>
+</div>
+
+<script>
+    const SILENCE_MP3_B64 = "//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq";
+    const LONG_SILENCE_B64 = SILENCE_MP3_B64.repeat(10); 
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    let isStopped = false;
+
+    // --- Init ---
+    window.onload = function() {
+        const ids = ['azureKey', 'azureRegion', 'azureRegionManual', 'voiceCantonese', 'voiceEnglish'];
+        ids.forEach(id => {
+            const val = localStorage.getItem('tts_' + id);
+            if(val) document.getElementById(id).value = val;
+        });
+        toggleManualRegion();
+    };
+
+    function saveSettings() {
+        const ids = ['azureKey', 'azureRegion', 'azureRegionManual', 'voiceCantonese', 'voiceEnglish'];
+        ids.forEach(id => localStorage.setItem('tts_' + id, document.getElementById(id).value));
+    }
+
+    function toggleManualRegion() {
+        const sel = document.getElementById('azureRegion');
+        document.getElementById('azureRegionManual').style.display = (sel.value === 'other') ? 'block' : 'none';
+        saveSettings();
+    }
+
+    function getRegion() {
+        const sel = document.getElementById('azureRegion');
+        return sel.value === 'other' ? document.getElementById('azureRegionManual').value.trim() : sel.value;
+    }
+
+    function log(msg, type='info') {
+        const div = document.createElement('div');
+        div.className = 'log-item log-' + type;
+        div.innerHTML = `[${new Date().toLocaleTimeString()}] ${msg}`;
+        const area = document.getElementById('logArea');
+        area.appendChild(div);
+        area.scrollTop = area.scrollHeight;
+    }
+
+    // --- File Handling ---
+    async function handleFileUpload() {
+        const file = document.getElementById('fileInput').files[0];
+        if (!file) return;
+        const btn = document.querySelector('.btn-action');
+        btn.textContent = "⏳ 正在讀取...";
+        btn.disabled = true;
+        try {
+            const arrayBuffer = await file.arrayBuffer();
+            let text = "";
+            if (file.name.toLowerCase().endsWith('.docx')) {
+                const res = await mammoth.extractRawText({ arrayBuffer });
+                text = res.value;
+            } else {
+                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                const pages = [];
+                for (let i = 1; i <= pdf.numPages; i++) {
+                    const page = await pdf.getPage(i);
+                    const content = await page.getTextContent();
+                    const lines = {};
+                    content.items.forEach(it => {
+                        const y = Math.round(it.transform[5] / 5) * 5; 
+                        if(!lines[y]) lines[y] = [];
+                        lines[y].push(it);
+                    });
+                    Object.keys(lines).sort((a,b) => b-a).forEach(y => {
+                        pages.push(lines[y].sort((a,b) => a.x - b.x).map(it => it.str).join(" "));
+                    });
+                }
+                text = pages.join("\n");
+            }
+            const textArea = document.getElementById('rawTextInput');
+            textArea.value = (textArea.value.trim() ? textArea.value + "\n\n" : "") + text;
+            log("✅ 導入成功", "success");
+        } catch (e) { log("❌ 讀取失敗: " + e.message, "error"); } 
+        finally { btn.textContent = "📂 從文件導入 (PDF/Word)"; btn.disabled = false; document.getElementById('fileInput').value = ''; }
+    }
+
+    // --- Parser ---
+    function cleanStr(s) { return s.replace(/["“”]/g, "").replace(/[\(\)（）\[\]]/g, "").trim(); }
+
+    function parseAndPreview() {
+        const rawText = document.getElementById('rawTextInput').value;
+        if (!rawText.trim()) return alert("請先輸入內容");
+
+        const lines = rawText.split('\n');
+        const tbody = document.querySelector('#vocabTable tbody');
+        tbody.innerHTML = ""; 
+
+        let currentFolder = "Uncategorized";
+        let count = 0;
+        const folderStats = {}; 
+
+        const headerRegex = /^(第[一二三四五六七八九十0-9]+課|Chapter\s+\d+|Lesson\s+\d+|Module\s+\w+|Unit\s+\d+|詞彙中英對照表)/i;
+        const mixedRegex = /([\u4e00-\u9fa5]+[^\x00-\x7F]*?)\s+([a-zA-Z0-9][a-zA-Z0-9\s\.\/\'\-]*)$/;
+        const isChinese = (s) => /[\u4e00-\u9fa5]/.test(s);
+        const isEnglish = (s) => /[a-zA-Z]/.test(s) && !isChinese(s);
+
+        for (let i = 0; i < lines.length; i++) {
+            let line = cleanStr(lines[i]);
+            if (line.endsWith('/') && i+1 < lines.length) { line += " " + cleanStr(lines[i+1]); i++; }
+            if (!line || line.length < 2) continue;
+
+            if (headerRegex.test(line)) {
+                if (line.includes("第") || line.includes("Chapter") || line.includes("Lesson")) {
+                    currentFolder = line.replace(/[\\\/:\*\?"<>\|]/g, "_");
+                }
+                continue;
+            }
+
+            let ch = "", en = "";
+            let match = line.match(mixedRegex);
+            
+            if (match) {
+                ch = match[1].trim(); en = match[2].trim();
+            } else if (isChinese(line) && !isEnglish(line)) {
+                if (i+1 < lines.length) {
+                    let nextLine = cleanStr(lines[i+1]);
+                    if (isEnglish(nextLine)) { ch = line; en = nextLine; i++; }
+                }
+            } else if (isEnglish(line)) {
+                if (i+1 < lines.length) {
+                    let nextLine = cleanStr(lines[i+1]);
+                    if (isChinese(nextLine)) { en = line; ch = nextLine; i++; }
+                }
+            }
+
+            if (ch && en) {
+                addTableRow(currentFolder, ch, en);
+                count++;
+                folderStats[currentFolder] = (folderStats[currentFolder] || 0) + 1;
+            }
+        }
+
+        updateSummary(folderStats);
+        document.getElementById('countBadge').innerText = count;
+        document.getElementById('previewSection').style.display = 'block';
+        document.getElementById('previewSection').scrollIntoView({behavior: "smooth"});
+        log(`✅ 分析完成，找到 ${count} 個項目。`, "success");
+    }
+
+    function updateSummary(stats) {
+        const box = document.getElementById('summaryBox');
+        box.innerHTML = "<strong>📊 章節統計：</strong> ";
+        for (const [folder, num] of Object.entries(stats)) {
+            box.innerHTML += `<span class="summary-item">${folder}: ${num}個</span>`;
+        }
+    }
+
+    function addTableRow(folder, ch, en) {
+        const tbody = document.querySelector('#vocabTable tbody');
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td><input type="text" class="input-cell folder-input" value="${folder}" onchange="recalcStats()"></td>
+            <td><input type="text" class="input-cell ch-input" value="${ch}"></td>
+            <td><input type="text" class="input-cell en-input" value="${en}"></td>
+            <td style="text-align:center;"><button class="btn btn-del" onclick="this.closest('tr').remove(); recalcStats();">✕</button></td>
+        `;
+        tbody.appendChild(row);
+    }
+
+    function addRow() {
+        const rows = document.querySelectorAll('#vocabTable tbody tr');
+        let lastFolder = rows.length > 0 ? rows[rows.length-1].querySelector('.folder-input').value : "New Folder";
+        addTableRow(lastFolder, "", "");
+        recalcStats();
+    }
+
+    function recalcStats() {
+        const rows = document.querySelectorAll('#vocabTable tbody tr');
+        const stats = {};
+        rows.forEach(r => {
+            const f = r.querySelector('.folder-input').value.trim() || "Uncategorized";
+            stats[f] = (stats[f] || 0) + 1;
+        });
+        updateSummary(stats);
+        document.getElementById('countBadge').innerText = rows.length;
+    }
+
+    // --- Core Logic: Synthesize with Retry (Robustness) ---
+    async function synthesizeWithRetry(text, voice, key, region) {
+        let retries = 0;
+        const maxRetries = 5;
+        let delay = 2000; // start with 2s delay on error
+
+        while (retries < maxRetries) {
+            try {
+                const url = `https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`;
+                const ssml = `<speak version='1.0' xml:lang='en-US'><voice xml:lang='en-US' xml:gender='Female' name='${voice}'>${text}</voice></speak>`;
+                
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Ocp-Apim-Subscription-Key': key, 'Content-Type': 'application/ssml+xml', 'X-Microsoft-OutputFormat': 'audio-16khz-128kbitrate-mono-mp3' },
+                    body: ssml
+                });
+
+                if (res.status === 429) {
+                    throw new Error("429 Too Many Requests");
+                }
+                if (!res.ok) {
+                    if(res.status === 401) throw new Error("401 Auth Error (Check Key/Region)");
+                    throw new Error(`HTTP ${res.status}`);
+                }
+                
+                return await res.arrayBuffer(); // Success!
+
+            } catch (e) {
+                if (e.message.includes("429")) {
+                    log(`⚠️ 請求過快 (429)，正在冷卻 ${delay/1000} 秒後重試...`, "warn");
+                    await new Promise(r => setTimeout(r, delay));
+                    delay *= 2; // Exponential backoff: 2s -> 4s -> 8s
+                    retries++;
+                } else if (e.message.includes("401")) {
+                    throw e; // Auth error is fatal, don't retry
+                } else {
+                    // Other network errors, maybe retry once or twice
+                    if (retries > 2) throw e;
+                    log(`⚠️ 網絡錯誤 (${e.message})，重試中...`, "warn");
+                    await new Promise(r => setTimeout(r, 2000));
+                    retries++;
+                }
+            }
+        }
+        throw new Error("多次重試失敗，請檢查網絡或稍後再試。");
+    }
+
+    // --- Main Generation Loop ---
+    async function startGeneration() {
+        const key = document.getElementById('azureKey').value.trim();
+        const region = getRegion();
+        const rows = document.querySelectorAll('#vocabTable tbody tr');
+        if (!key || !region) return alert("請設定 Key 和 Region");
+        if (rows.length === 0) return alert("列表為空");
+
+        saveSettings();
+        isStopped = false;
+        document.getElementById('startBtn').style.display = 'none';
+        document.getElementById('stopBtn').style.display = 'inline-block';
+        document.getElementById('progressBar').style.display = 'block';
+        
+        const zip = new JSZip();
+        const silenceShort = Uint8Array.from(atob(SILENCE_MP3_B64), c => c.charCodeAt(0));
+        // Simple long silence construction
+        const silenceLong = new Uint8Array(silenceShort.length * 10);
+        for(let k=0; k<10; k++) silenceLong.set(silenceShort, k * silenceShort.length);
+
+        const folderIndices = {};
+        let total = rows.length;
+        let processed = 0;
+
+        try {
+            log("🚀 開始生成 (穩定模式)...", "info");
+
+            for (let i = 0; i < rows.length; i++) {
+                if (isStopped) break;
+
+                const row = rows[i];
+                const folderName = row.querySelector('.folder-input').value.trim();
+                const ch = row.querySelector('.ch-input').value.trim();
+                const en = row.querySelector('.en-input').value.trim();
+
+                if (!ch || !en) continue;
+
+                if (!folderIndices[folderName]) folderIndices[folderName] = 1;
+                const idx = folderIndices[folderName]++;
+                const prefix = (idx < 10 ? "0" : "") + idx;
+                
+                const safeName = `${prefix}_${ch}_${en}`.replace(/[\\\/:\*\?"<>\|]/g,"").replace(/\s+/g,"_").substring(0,60) + ".mp3";
+                
+                log(`[${i+1}/${total}] 處理: ${safeName}`, "info");
+
+                try {
+                    const vCh = document.getElementById('voiceCantonese').value;
+                    const vEn = document.getElementById('voiceEnglish').value;
+                    
+                    // Chinese
+                    const audCh = await synthesizeWithRetry(ch, vCh, key, region);
+                    
+                    // English (Handle "lighting / illumination")
+                    let audEn;
+                    if (en.includes('/')) {
+                        const parts = en.split('/').map(s => s.trim());
+                        // Part 1
+                        const part1 = await synthesizeWithRetry(parts[0], vEn, key, region);
+                        // Part 2
+                        const part2 = await synthesizeWithRetry(parts[1], vEn, key, region);
+                        
+                        audEn = new Uint8Array(part1.byteLength + silenceLong.byteLength + part2.byteLength);
+                        audEn.set(new Uint8Array(part1), 0);
+                        audEn.set(silenceLong, part1.byteLength);
+                        audEn.set(new Uint8Array(part2), part1.byteLength + silenceLong.byteLength);
+                        log(`🔹 特殊合併: ${parts[0]} ... ${parts[1]}`, "info");
+                    } else {
+                        const res = await synthesizeWithRetry(en, vEn, key, region);
+                        audEn = new Uint8Array(res);
+                    }
+
+                    // Merge Ch + Silence + En
+                    const combinedLen = audCh.byteLength + silenceShort.byteLength + audEn.byteLength;
+                    const combined = new Uint8Array(combinedLen);
+                    combined.set(new Uint8Array(audCh), 0);
+                    combined.set(silenceShort, audCh.byteLength);
+                    combined.set(audEn, audCh.byteLength + silenceShort.byteLength);
+
+                    zip.folder(folderName).file(safeName, combined);
+
+                } catch (err) {
+                    log(`❌ 失敗: ${err.message}`, "error");
+                    if(err.message.includes("401")) throw err;
+                }
+
+                processed++;
+                document.getElementById('progressFill').style.width = (processed/total*100) + "%";
+                // Throttle: 500ms between items to prevent 429
+                await new Promise(r => setTimeout(r, 500)); 
+            }
+
+            if(processed > 0) {
+                log("📦 正在打包下載...", "success");
+                const content = await zip.generateAsync({type:"blob"});
+                saveAs(content, isStopped ? "vocab_audio_partial.zip" : "vocab_audio_complete.zip");
+                log("🎉 下載完成！", "success");
+            }
+
+        } catch (e) {
+            log("❌ 錯誤: " + e.message, "error");
+            alert(e.message);
+        } finally {
+            document.getElementById('startBtn').style.display = 'inline-block';
+            document.getElementById('stopBtn').style.display = 'none';
+        }
+    }
+
+    function stopGeneration() {
+        if(confirm("確定停止嗎？")) { isStopped = true; document.getElementById('stopBtn').innerText = "停止中..."; }
+    }
+</script>
+</body>
+</html>
